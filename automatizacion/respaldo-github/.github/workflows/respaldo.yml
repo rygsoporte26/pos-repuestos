@@ -1,0 +1,80 @@
+# Respaldo diario de la base del POS (Supabase) en este repositorio PRIVADO.
+# - Corre todos los días a las 4:00 a. m. de Venezuela (08:00 UTC) y también a mano (Actions → Run workflow).
+# - Guarda los últimos 30 días en la rama "respaldos" (una carpeta por día). La rama se reescribe
+#   cada vez para que el repositorio no crezca sin límite.
+# - De paso le da actividad a la base todos los días, así el plan gratis de Supabase no se pausa.
+# Secretos necesarios (Settings → Secrets and variables → Actions):
+#   SUPABASE_DB_URL  = cadena "Session pooler" de Supabase (Connect → Session pooler), con la contraseña.
+#   TELEGRAM_TOKEN / TELEGRAM_CHAT (opcionales) = para avisar al grupo si el respaldo falla.
+name: Respaldo diario POS
+
+on:
+  schedule:
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: respaldo
+  cancel-in-progress: false
+
+jobs:
+  respaldo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Instalar cliente de PostgreSQL 17
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Sacar el respaldo y guardarlo
+        env:
+          DB: ${{ secrets.SUPABASE_DB_URL }}
+          REPO: ${{ github.repository }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DB:-}" ]; then echo "Falta el secreto SUPABASE_DB_URL"; exit 1; fi
+          PGBIN=/usr/lib/postgresql/17/bin
+          FECHA=$(TZ=America/Caracas date +%F)
+          mkdir trabajo && cd trabajo
+          git init -q -b respaldos
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}.git"
+          # Trae los respaldos anteriores (si ya existe la rama).
+          if git fetch -q --depth 1 origin respaldos 2>/dev/null; then git checkout -q FETCH_HEAD -- . ; fi
+          rm -rf "$FECHA" && mkdir -p "$FECHA"
+          # 1) Todo el esquema public (productos, ventas, cajas, inventario, pedidos, config…), formato pg_restore.
+          $PGBIN/pg_dump "$DB" --schema=public --no-owner --no-privileges -Fc -f "$FECHA/public.dump"
+          # 2) Los usuarios (correos y contraseñas cifradas) para poder reconstruir los accesos.
+          $PGBIN/pg_dump "$DB" --data-only --table=auth.users --no-owner --no-privileges | gzip -9 > "$FECHA/auth_users.sql.gz"
+          # Verificación: que el respaldo tenga las tablas importantes.
+          $PGBIN/pg_restore --list "$FECHA/public.dump" > "$FECHA/contenido.txt"
+          for t in productos ventas pagos movimientos_inventario sesiones_caja; do
+            grep -q "TABLE DATA public $t " "$FECHA/contenido.txt" || { echo "El respaldo no trae la tabla $t"; exit 1; }
+          done
+          ls -lh "$FECHA"
+          # Conservar solo los últimos 30 días.
+          ls -d 20??-??-?? | sort | head -n -30 | xargs -r rm -rf
+          printf '# Respaldos del POS\n\nÚltimo: %s\n\nCómo restaurar: ver README de la rama main.\n' "$FECHA" > README.md
+          git add -A
+          git -c user.name="respaldo-pos" -c user.email="respaldo@pos.local" commit -qm "Respaldo $FECHA"
+          git push -qf origin respaldos
+          echo "Respaldo $FECHA guardado"
+
+      - name: Avisar por Telegram si falló
+        if: failure()
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT }}
+        run: |
+          if [ -n "${TG_TOKEN:-}" ] && [ -n "${TG_CHAT:-}" ]; then
+            curl -sS -X POST "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${TG_CHAT}" \
+              --data-urlencode "text=❌ Falló el respaldo diario del POS. Revisar GitHub → Actions: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          fi

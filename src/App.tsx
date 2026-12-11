@@ -12,6 +12,7 @@ import { Mayor } from './ui/pages/Mayor';
 import { Productos } from './ui/pages/Productos';
 import { Inventario } from './ui/pages/Inventario';
 import { Panel } from './ui/pages/Panel';
+import { Finanzas } from './ui/pages/Finanzas';
 import { Ajustes } from './ui/pages/Ajustes';
 import { MODO_NUBE, cerrarSesion, iniciarSesion, usuarioActual } from './sync/nube';
 import { arrancarSync, leerEstado } from './sync/motor';
@@ -30,6 +31,7 @@ const PAGINAS: { id: Pagina; nombre: string; accion: Accion }[] = [
   { id: 'productos', nombre: 'Productos', accion: 'editar_productos' },
   { id: 'inventario', nombre: 'Inventario', accion: 'mover_inventario' },
   { id: 'panel', nombre: 'Panel', accion: 'ver_panel' },
+  { id: 'finanzas', nombre: 'Finanzas', accion: 'ver_finanzas' },
   { id: 'ajustes', nombre: 'Ajustes', accion: 'ver_ajustes' },
 ];
 const inicio = (u: Usuario): Pagina => (u.rol === 'supervisor' ? 'panel' : 'vender');
@@ -183,6 +185,7 @@ export function App() {
           {actual === 'productos' && <Productos />}
           {actual === 'inventario' && <Inventario />}
           {actual === 'panel' && <Panel />}
+          {actual === 'finanzas' && <Finanzas />}
           {actual === 'ajustes' && <Ajustes onCambio={() => setRev((r) => r + 1)} />}
         </main>
         <footer className="footer">Versión {__APP_VERSION__}{MODO_DEMO ? ' · demo' : ''}</footer>
@@ -255,7 +258,11 @@ export function SyncBadge({ irA }: { irA: () => void }) {
   if (estado.enCurso) { clase = 'accent'; texto = 'Sincronizando…'; }
   else if (estado.bloqueado) { clase = 'bad'; texto = 'Error al subir'; }
   else if (pendientes > 0) { clase = 'warn'; texto = `${pendientes} por subir`; }
-  else if (estado.error) { clase = 'warn'; texto = 'Sin conexión'; }
+  else if (estado.error) {
+    // Sin internet es normal (se reintenta solo); otro error necesita que alguien lo revise.
+    const red = /sin internet|sin conexión/i.test(estado.error);
+    clase = red ? 'warn' : 'bad'; texto = red ? 'Sin conexión' : 'Error al sincronizar';
+  }
   return <button className={`badge sync-badge ${clase}`} style={{ border: 0, cursor: 'pointer' }} title={estado.error ?? ''} onClick={irA}>{texto}</button>;
 }
 

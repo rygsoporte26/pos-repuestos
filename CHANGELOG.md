@@ -1,5 +1,27 @@
 # Cambios
 
+## 1.5.0 — 2026-12-10
+
+- Nueva sección **Finanzas** (solo administrador y supervisor): dice si el negocio es rentable en el período (este mes, mes anterior, últimos 30 o 7 días, o fechas a elegir) y por cuánto.
+  - Estado de resultados: ventas − costo de la mercancía = utilidad bruta − gastos variables − costos fijos = utilidad neta.
+  - Punto de equilibrio por mes y por día, cuánto se lleva cubierto y proyección del mes; gráfico de ventas diarias con la línea de equilibrio.
+  - Inventario: valor a costo y a precio de venta, días de inventario, capital parado (con stock y sin ventas), dónde está el dinero por familia.
+  - Rentabilidad por familia, productos que más ganancia dejan y productos vendidos por debajo del costo.
+- Costos fijos desagregados: concepto, categoría, monto en $ o Bs y frecuencia (mensual, quincenal, semanal, diario, anual); se pasan a $ al mes con la tasa del día. Se guardan aunque no haya internet y se sincronizan entre equipos.
+- Migración 009: los vendedores no pueden leer los costos fijos.
+
+## Automatización · fase 1 — 2026-12-03
+
+Sin cambios en la app (sigue la 1.4.1). Todo corre en Supabase y GitHub.
+
+- Migración 008: alertas por Telegram al cerrar una caja con diferencia mayor a $2 o Bs 1.000, y al anular una venta; resumen diario a las 7:00 a. m. (Venezuela) con ventas tienda/mayor, utilidad, cobrado por método, cierres, anulaciones, cajas sin cerrar, pedidos al mayor pendientes, stock bajo y recordatorio de la tasa BCV. Si Telegram falla o no está configurado, no afecta las ventas.
+- `automatizacion/respaldo-github/`: respaldo diario automático de la base en un repositorio privado de GitHub (últimos 30 días), con aviso por Telegram si falla y guía para restaurar.
+
+## 1.4.1 — 2026-11-08
+
+- Corrección: si se limpiaba la base en Supabase y un equipo no se reiniciaba, al cargar el catálogo nuevo ese equipo quedaba trancado con el error "index 'codigo' … uniqueness requirements". Ahora reemplaza solo los productos viejos con el mismo código y sigue sincronizando.
+- La insignia de arriba distingue "Sin conexión" (falta internet, se reintenta solo) de "Error al sincronizar" (algo que hay que revisar en Ajustes → Sincronización).
+
 ## 1.4.0 — 2026-11-04
 
 Descuento por pago en divisa y método USDT.

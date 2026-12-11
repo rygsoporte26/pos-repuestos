@@ -215,7 +215,7 @@ async function enviar(sb: SupabaseClient, tipo: OutboxItem['tipo'], grupo: Outbo
 }
 
 export const nombreTipo = (t: OutboxItem['tipo']) =>
-  ({ producto: 'producto', movimiento: 'inventario', sesion_caja: 'caja', venta: 'venta', anulacion: 'anulación', config: 'tasa o ajustes', pedido: 'pedido al mayor' })[t];
+  ({ producto: 'producto', movimiento: 'inventario', sesion_caja: 'caja', venta: 'venta', anulacion: 'anulación', config: 'tasa, costos o ajustes', pedido: 'pedido al mayor' })[t];
 
 // ---------------------------------------------------------------- BAJAR
 async function cursor(d: PosDB, nombre: string, todaLaHistoria = false): Promise<string> {
@@ -247,7 +247,7 @@ async function bajar(d: PosDB, sb: SupabaseClient, ctx: Contexto, subio: boolean
   const [sedes, perfiles, conf, prods, ventas, sesiones, pedidos, movs] = await Promise.all([
     sb.from('sedes').select('id,codigo,nombre').then((r) => revisar(r) as Sede[]),
     sb.from('perfiles').select('id,nombre,rol,sede_id,activo,email').then((r) => revisar(r) as PerfilNube[]),
-    sb.from('config').select('clave,valor').in('clave', ['negocio', 'tasa']).then((r) => revisar(r) as { clave: string; valor: unknown }[]),
+    sb.from('config').select('clave,valor').in('clave', ['negocio', 'tasa', 'costos_fijos']).then((r) => revisar(r) as { clave: string; valor: unknown }[]),
     paginado(sb, 'productos', '*', 'actualizado_en', cP),
     paginado(sb, 'ventas', '*,venta_items(*),pagos(*)', 'actualizado_en', cV),
     paginado(sb, 'sesiones_caja', '*', 'actualizado_en', cS),
@@ -261,9 +261,10 @@ async function bajar(d: PosDB, sb: SupabaseClient, ctx: Contexto, subio: boolean
   for (const c of conf) {
     if (c.clave === 'negocio') await setMeta(d, 'negocio', c.valor as Negocio);
     if (c.clave === 'tasa' && !pendientesIds.has('tasa')) await setMeta(d, 'tasa', c.valor as Tasa);
+    if (c.clave === 'costos_fijos' && !pendientesIds.has('costos_fijos')) await setMeta(d, 'costos_fijos', c.valor);
   }
   if (prods.length) {
-    await d.productos.bulkPut(prods.filter((r) => !pendientesIds.has(r.id as string)).map(productoDeNube));
+    await guardarProductosDeNube(d, prods.filter((r) => !pendientesIds.has(r.id as string)).map(productoDeNube), pendientesIds);
     await setMeta(d, 'cursor_productos', maxFecha(prods, 'actualizado_en', null));
   }
   const codigos = new Map((await d.productos.toArray()).map((p) => [p.id, p.codigo]));
@@ -302,6 +303,24 @@ async function bajar(d: PosDB, sb: SupabaseClient, ctx: Contexto, subio: boolean
     await setMeta(d, 'stock_bajado_en', Date.now());
   }
   void ctx;
+}
+
+/**
+ * Guarda los productos que bajaron de la nube. Si en este equipo quedó un producto viejo con
+ * el mismo código pero otro id (por ejemplo, después de limpiar la base en Supabase sin
+ * reiniciar el equipo), se reemplaza por el de la nube en vez de trancar la sincronización.
+ */
+export async function guardarProductosDeNube(d: PosDB, prods: Producto[], pendientes: Set<string> = new Set()) {
+  if (!prods.length) return;
+  await d.transaction('rw', d.productos, async () => {
+    const ids = new Set(prods.map((p) => p.id));
+    const viejos = await d.productos.where('codigo').anyOf(prods.map((p) => p.codigo)).toArray();
+    const sobran = viejos.filter((v) => !ids.has(v.id) && !pendientes.has(v.id)).map((v) => v.id);
+    // Un producto creado en este equipo y aún sin subir conserva su código; el de la nube espera.
+    const ocupados = new Set(viejos.filter((v) => !ids.has(v.id) && pendientes.has(v.id)).map((v) => v.codigo));
+    if (sobran.length) await d.productos.bulkDelete(sobran);
+    await d.productos.bulkPut(prods.filter((p) => !ocupados.has(p.codigo)));
+  });
 }
 
 // ---------------------------------------------------------------- PROGRAMACIÓN

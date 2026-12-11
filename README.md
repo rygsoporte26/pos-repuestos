@@ -14,7 +14,7 @@ La guía de puesta en marcha paso a paso está en el documento "POS Repuestos �
 
 ## Instalación en la nube (resumen)
 
-1. Supabase → SQL Editor: ejecutar en orden `001_esquema.sql`, `002_sincronizacion.sql`, `003_metodos_pago.sql`, `004_proveedores.sql`, `005_ventas_mayor.sql`, `006_cajas.sql` y `007_descuento_divisa.sql` (carpeta `supabase/migrations/`).
+1. Supabase → SQL Editor: ejecutar en orden `001_esquema.sql`, `002_sincronizacion.sql`, `003_metodos_pago.sql`, `004_proveedores.sql`, `005_ventas_mayor.sql`, `006_cajas.sql`, `007_descuento_divisa.sql` `008_alertas_telegram.sql` (alertas; ver la guía) y `009_costos_fijos.sql` (Finanzas) (carpeta `supabase/migrations/`).
 2. Crear el usuario del supervisor en Authentication y ejecutar `supabase/primer_usuario.sql` con su correo.
 3. Cloudflare Pages conectado a este repositorio: build `npm run build`, salida `dist`,
    variables `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` y `NODE_VERSION=22`.
@@ -46,6 +46,7 @@ Sin variables de entorno la app arranca en **modo demo**. Para producción, copi
 | `src/ui/` | Pantallas (`pages/`) y componentes. |
 | `src/data/demo.ts` | Productos de ejemplo, solo para el modo demo. |
 | `datos/` | Plantilla Excel del catálogo inicial. Se regenera con `python3 scripts/plantilla.py` (sus títulos deben coincidir con `COLUMNAS_PLANTILLA` en `src/domain/importar.ts`). |
+| `automatizacion/` | Respaldo diario con GitHub (`respaldo-github/`). |
 | `supabase/migrations/` | Esquema de la base en la nube. Cada cambio = un archivo nuevo numerado; nunca editar uno ya aplicado. |
 
 ## Reglas para cambios

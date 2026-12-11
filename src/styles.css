@@ -203,3 +203,28 @@ th.num, td.num { text-align: right; }
 .pago-fila .badge, .pago-fila .x, .pago-fila .num { align-self: center; }
 @media (max-width: 700px) { .pago-fila { grid-template-columns: auto minmax(0, 1fr) auto; } .pago-fila .field { grid-column: 1 / -1; } }
 .tasa-badge { font-variant-numeric: tabular-nums; }
+
+/* Finanzas */
+.veredicto { display: flex; flex-direction: column; gap: 4px; font-size: 0.95rem; }
+.veredicto strong { font-size: 1.15rem; }
+.veredicto.alert { color: var(--fg); border-left: 4px solid var(--accent); }
+.veredicto.good { border-left-color: var(--good); } .veredicto.bad { border-left-color: var(--bad); }
+.veredicto.warn { border-left-color: var(--warn); }
+.veredicto.good strong { color: var(--good); } .veredicto.bad strong { color: var(--bad); }
+table.er td { padding: 7px 8px; }
+table.er tr.fuerte td { font-weight: 700; border-top: 1px solid var(--line); }
+table.er td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.costos .input { min-width: 0; }
+table.costos td.desc .input { min-width: 180px; }
+.graf { display: flex; flex-direction: column; gap: 6px; }
+.graf-info { min-height: 1.3em; }
+.graf-area { position: relative; height: 200px; display: flex; align-items: flex-end; gap: 2px; border-bottom: 1px solid var(--line); }
+.graf-col { flex: 1; height: 100%; display: flex; align-items: flex-end; cursor: pointer; min-width: 0; }
+.graf-bar { width: 100%; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 1px; opacity: 0.85; }
+.graf-col.sel .graf-bar, .graf-col:hover .graf-bar { opacity: 1; outline: 2px solid var(--surface); }
+.graf-eq { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--fg); pointer-events: none; z-index: 1; }
+.graf-eq span { position: absolute; right: 0; top: -18px; font-size: 0.72rem; color: var(--muted); background: var(--surface); padding: 0 4px; }
+.graf-ejes { display: flex; gap: 2px; }
+.graf-ejes span { flex: 1; min-width: 0; overflow: visible; white-space: nowrap; font-size: 0.7rem; }
+.kpi .v { white-space: nowrap; }
+@media (max-width: 600px) { .kpi .v { font-size: 1.45rem; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
